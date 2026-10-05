@@ -13,11 +13,11 @@ pub fn compute_layout(area: ratatui::layout::Rect) -> UiRects {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(3),  // header
+            Constraint::Length(3),  // header: 1 content line (title + width chips)
             Constraint::Length(1),  // mode bar
-            Constraint::Length(3),  // input
+            Constraint::Length(5),  // input: 3 content lines
             Constraint::Min(8),     // bit visualizer
-            Constraint::Length(5),  // result panel
+            Constraint::Length(6),  // result: 4 content lines (bin/hex/dec/signed)
             Constraint::Length(1),  // error line
         ])
         .split(area);

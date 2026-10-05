@@ -23,13 +23,12 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     bit_visualizer::render(frame, rects.bit_visualizer, app);
     result_panel::render(frame, rects.result, app);
 
-    // Error line
+    // Error line (single row, no borders)
     if let Some(ref error) = app.error {
         let error_widget = Paragraph::new(Span::styled(
             format!(" Error: {}", error),
             Style::default().fg(Color::Red),
-        ))
-        .block(Block::default().borders(ratatui::widgets::Borders::ALL).title(" Error "));
+        ));
         frame.render_widget(error_widget, rects.error);
     }
 
@@ -40,11 +39,14 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 }
 
 fn render_help(frame: &mut Frame, area: Rect) {
+    // Clamp to the available area so small terminals can't underflow u16 and panic.
+    let help_w = 40u16.min(area.width.saturating_sub(2)).max(20);
+    let help_h = 14u16.min(area.height.saturating_sub(2)).max(8);
     let help_area = Rect::new(
-        area.width / 2 - 20,
-        area.height / 2 - 6,
-        40,
-        12,
+        area.width.saturating_sub(help_w) / 2,
+        area.height.saturating_sub(help_h) / 2,
+        help_w,
+        help_h,
     );
 
     let lines = vec![
@@ -63,11 +65,11 @@ fn render_help(frame: &mut Frame, area: Rect) {
             Span::raw("8/16/32/64 bit"),
         ]),
         Line::from(vec![
-            Span::styled(" ←/→  ", Style::default().fg(Color::Cyan)),
+            Span::styled(" L/R   ", Style::default().fg(Color::Cyan)),
             Span::raw("Move focus (real-time)"),
         ]),
         Line::from(vec![
-            Span::styled(" ↑/↓  ", Style::default().fg(Color::Cyan)),
+            Span::styled(" U/D   ", Style::default().fg(Color::Cyan)),
             Span::raw("Cycle operator (real-time)"),
         ]),
         Line::from(vec![

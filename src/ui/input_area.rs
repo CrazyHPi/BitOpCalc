@@ -1,12 +1,16 @@
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
 use ratatui::Frame;
 
 use crate::app::App;
+use crate::calc::engine::Operator;
 use crate::calc::parse_number;
 use crate::input::real_time::OperandField;
+
+const FIELD_W: usize = 16;
+const OP_W: usize = 6;
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let block = Block::default()
@@ -23,73 +27,127 @@ pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     frame.render_widget(paragraph, area);
 }
 
+fn field_cell(text: &str, focused: bool, empty: bool, width: usize) -> Span<'static> {
+    let padded = format!("{:^width$}", text, width = width);
+    if focused {
+        Span::styled(
+            padded,
+            Style::default().add_modifier(Modifier::REVERSED | Modifier::BOLD),
+        )
+    } else if empty {
+        Span::styled(padded, Style::default().fg(Color::DarkGray))
+    } else {
+        Span::raw(padded)
+    }
+}
+
 fn render_real_time(app: &App) -> Vec<Line<'static>> {
     let state = &app.real_time;
     let mask = app.bit_width.mask();
 
-    let a_val: u64 = parse_number(&state.operand_a).unwrap_or(0) & mask;
-    let b_val: u64 = parse_number(&state.operand_b).unwrap_or(0) & mask;
+    let a_val = parse_number(&state.operand_a).unwrap_or(0) & mask;
+    let b_val = parse_number(&state.operand_b).unwrap_or(0) & mask;
 
-    let a_hex = app.bit_width.format_hex(a_val);
-    let b_hex = app.bit_width.format_hex(b_val);
-    let a_focus = state.focused_field == OperandField::A;
-    let b_focus = state.focused_field == OperandField::B;
+    let b_unused = state.operator == Operator::Not;
+    let is_shift = matches!(state.operator, Operator::ShiftLeft | Operator::ShiftRight);
 
-    let op_focus = state.focused_field == OperandField::Operator;
-
-    let line1 = format!(
-        "  {:<18}   Op: {:<6}   {:<18}",
-        if a_focus {
-            format!("> {} <", state.operand_a)
-        } else if state.operand_a.is_empty() {
-            "(empty)".to_string()
-        } else {
-            state.operand_a.clone()
-        },
-
-        if op_focus {
-            format!("( {} )", state.operator.symbol())
-        } else {
-            format!("{}", state.operator.symbol())
-        },
-
-        if b_focus {
-            format!("> {} <", state.operand_b)
-        } else if state.operand_b.is_empty() {
-            "(empty)".to_string()
-        } else {
-            state.operand_b.clone()
-        },
-    );
-
-    let line2 = format!(
-        "  {:<18}              {:<18}",
-        a_hex, b_hex,
-    );
-
-    let focus_hint = match state.focused_field {
-        OperandField::A => " [←→] Focus: Op1",
-        OperandField::Operator => " [←→] Focus: Op",
-        OperandField::B => " [←→] Focus: Op2",
+    let a_text = if state.operand_a.is_empty() {
+        "(empty)".to_string()
+    } else {
+        state.operand_a.clone()
+    };
+    let b_text = if state.operand_b.is_empty() {
+        "(empty)".to_string()
+    } else {
+        state.operand_b.clone()
     };
 
-    vec![
-        Line::from(Span::raw(line1)),
-        Line::from(Span::styled(line2, Style::default().fg(Color::DarkGray))),
-        Line::from(Span::styled(focus_hint, Style::default().fg(Color::Yellow))),
-    ]
+    let line1 = Line::from(vec![
+        Span::raw("  "),
+        field_cell(
+            &a_text,
+            state.focused_field == OperandField::A,
+            state.operand_a.is_empty(),
+            FIELD_W,
+        ),
+        Span::raw("  "),
+        field_cell(
+            state.operator.symbol(),
+            state.focused_field == OperandField::Operator,
+            false,
+            OP_W,
+        ),
+        Span::raw("  "),
+        field_cell(
+            &b_text,
+            state.focused_field == OperandField::B,
+            state.operand_b.is_empty() || b_unused,
+            FIELD_W,
+        ),
+    ]);
+
+    let dim = Style::default().fg(Color::DarkGray);
+    let b_hex = if b_unused {
+        "unused".to_string()
+    } else {
+        app.bit_width.format_hex(b_val)
+    };
+    let line2 = if state.operand_a.is_empty() && state.operand_b.is_empty() {
+        Line::from(Span::styled(
+            "  accepts  0x1F (hex)   0b1010 (bin)   255 (dec)",
+            dim,
+        ))
+    } else {
+        Line::from(vec![
+            Span::raw("  "),
+            Span::styled(format!("{:^width$}", app.bit_width.format_hex(a_val), width = FIELD_W), dim),
+            Span::raw("  "),
+            Span::styled(format!("{:^width$}", state.operator.symbol(), width = OP_W), dim),
+            Span::raw("  "),
+            Span::styled(format!("{:^width$}", b_hex, width = FIELD_W), dim),
+        ])
+    };
+
+    let focus_label = match state.focused_field {
+        OperandField::A => "A (left operand)",
+        OperandField::Operator => "Op (operator)",
+        OperandField::B => "B (right operand)",
+    };
+    let op_hint = if b_unused {
+        "  [~ ignores B]"
+    } else if is_shift {
+        "  [B = shift distance]"
+    } else {
+        ""
+    };
+    let line3 = Line::from(vec![
+        Span::styled(
+            format!("  [L/R] Focus: {} ", focus_label),
+            Style::default().fg(Color::Yellow),
+        ),
+        Span::styled(format!("[U/D] Op{}", op_hint), dim),
+    ]);
+
+    vec![line1, line2, line3]
 }
 
 fn render_expression(app: &App) -> Vec<Line<'static>> {
-    let cursor = if app.cursor_visible { "\u{2588}" } else { " " };
-    let input = &app.expression.input;
+    // Block cursor via reversed space: avoids ambiguous-width glyphs breaking layout
+    let cursor = if app.cursor_visible {
+        Span::styled(" ", Style::default().add_modifier(Modifier::REVERSED))
+    } else {
+        Span::raw(" ")
+    };
 
-    let line1 = format!("  Expr: {}{}", input, cursor);
-    let line2 = Span::styled("  [Enter] Evaluate  [Esc] Clear", Style::default().fg(Color::DarkGray));
+    let line1 = Line::from(vec![
+        Span::styled("  Expr: ", Style::default().fg(Color::Cyan)),
+        Span::raw(app.expression.input.clone()),
+        cursor,
+    ]);
+    let line2 = Line::from(Span::styled(
+        "  [Enter] Evaluate  [Esc] Clear",
+        Style::default().fg(Color::DarkGray),
+    ));
 
-    vec![
-        Line::from(Span::raw(line1)),
-        Line::from(line2),
-        Line::from(Span::raw("")),
-    ]
+    vec![line1, line2, Line::from(Span::raw(""))]
 }
