@@ -27,6 +27,17 @@ impl Operator {
             Operator::ShiftRight => ">>",
         }
     }
+
+    pub fn name(&self) -> &'static str {
+        match self {
+            Operator::And => "AND",
+            Operator::Or => "OR",
+            Operator::Xor => "XOR",
+            Operator::Not => "NOT",
+            Operator::ShiftLeft => "SHIFT LEFT",
+            Operator::ShiftRight => "SHIFT RIGHT",
+        }
+    }
 }
 
 pub fn apply(op: Operator, a: u64, b: u64, width: &BitWidth) -> CalcResult {
@@ -147,5 +158,15 @@ mod tests {
         assert_eq!(Operator::Not.symbol(), "~");
         assert_eq!(Operator::ShiftLeft.symbol(), "<<");
         assert_eq!(Operator::ShiftRight.symbol(), ">>");
+    }
+
+    #[test]
+    fn test_operator_name() {
+        assert_eq!(Operator::And.name(), "AND");
+        assert_eq!(Operator::Or.name(), "OR");
+        assert_eq!(Operator::Xor.name(), "XOR");
+        assert_eq!(Operator::Not.name(), "NOT");
+        assert_eq!(Operator::ShiftLeft.name(), "SHIFT LEFT");
+        assert_eq!(Operator::ShiftRight.name(), "SHIFT RIGHT");
     }
 }

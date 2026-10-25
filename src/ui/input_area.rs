@@ -10,7 +10,7 @@ use crate::calc::parse_number;
 use crate::input::real_time::OperandField;
 
 const FIELD_W: usize = 16;
-const OP_W: usize = 6;
+const OP_W: usize = 12; // fits the longest operator name ("SHIFT RIGHT")
 
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let block = Block::default()
@@ -102,7 +102,7 @@ fn render_real_time(app: &App) -> Vec<Line<'static>> {
             Span::raw("  "),
             Span::styled(format!("{:^width$}", app.bit_width.format_hex(a_val), width = FIELD_W), dim),
             Span::raw("  "),
-            Span::styled(format!("{:^width$}", state.operator.symbol(), width = OP_W), dim),
+            Span::styled(format!("{:^width$}", state.operator.name(), width = OP_W), dim),
             Span::raw("  "),
             Span::styled(format!("{:^width$}", b_hex, width = FIELD_W), dim),
         ])
