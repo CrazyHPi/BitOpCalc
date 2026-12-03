@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper" data-density="comfortable" data-grid="on">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BitOpCalc — Bitwise Operation Instrument</title>
+  <meta name="description" content="A bench instrument for bitwise arithmetic: live 8/16/32/64-bit operands, a clickable bit register, byte ledger, and a full expression parser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23F7F6F2'/%3E%3Crect x='6' y='6' width='9' height='9' fill='%231A1A18'/%3E%3Crect x='17' y='6' width='9' height='9' fill='%23D6D2C9'/%3E%3Crect x='6' y='17' width='9' height='9' fill='%23D6D2C9'/%3E%3Crect x='17' y='17' width='9' height='9' fill='%23E8641E'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bench">
+    <div class="chassis">
+
+      <header class="masthead">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+            <rect x="0" y="5" width="3" height="8" fill="currentColor"></rect>
+            <rect x="5" y="5" width="3" height="8" fill="currentColor" opacity="0.24"></rect>
+            <rect x="10" y="5" width="3" height="8" fill="currentColor"></rect>
+            <rect x="15" y="5" width="3" height="8" class="brand-mark-accent"></rect>
+          </svg>
+          <div class="brand-text">
+            <span class="wordmark">BITOPCALC</span>
+            <span class="brand-sub">bitwise operation instrument</span>
+          </div>
+          <span class="status"><i aria-hidden="true"></i>local</span>
+        </div>
+
+        <div class="masthead-controls">
+          <div class="segmented" data-active="realtime" role="tablist" aria-label="Calculation mode">
+            <button class="seg-btn is-active" data-mode="realtime" role="tab" aria-selected="true" type="button">Real-time</button>
+            <button class="seg-btn" data-mode="expression" role="tab" aria-selected="false" type="button">Expression</button>
+          </div>
+
+          <div class="width-switch" role="group" aria-label="Bit width">
+            <span class="width-label">width</span>
+            <div class="width-options">
+              <button class="width-btn" data-width="8" type="button" aria-pressed="false">8</button>
+              <button class="width-btn" data-width="16" type="button" aria-pressed="false">16</button>
+              <button class="width-btn is-active" data-width="32" type="button" aria-pressed="true">32</button>
+              <button class="width-btn" data-width="64" type="button" aria-pressed="false">64</button>
+            </div>
+            <button class="auto-btn is-active" id="width-auto" type="button" aria-pressed="true" title="Width follows the largest operand — pick a width to pin it">auto</button>
+          </div>
+
+          <button class="icon-btn" id="help-btn" type="button" aria-label="Keyboard help" title="Keyboard help (?)">?</button>
+        </div>
+      </header>
+
+      <!-- Display well -------------------------------------------------- -->
+      <section class="display" aria-label="Result">
+        <div class="display-head">
+          <span class="display-tag">Result</span>
+          <span class="readout-mode" id="readout-mode">AND · 32-BIT</span>
+          <span class="overflow-badge" id="overflow-badge" hidden>shift overflow</span>
+        </div>
+
+        <div class="readout-grid" id="readout-grid">
+          <div class="readout-main">
+            <div class="readout-cell readout-hex is-empty">
+              <span class="readout-label">hex</span>
+              <span class="readout-value" id="out-hex">—</span>
+              <span class="copied-tag" aria-hidden="true">copied</span>
+            </div>
+            <div class="readout-cell readout-binary is-empty" hidden>
+              <span class="readout-label">binary</span>
+              <span class="readout-value" id="out-binary">—</span>
+              <span class="copied-tag" aria-hidden="true">copied</span>
+            </div>
+          </div>
+
+          <div class="readout-side">
+            <div class="readout-cell readout-unsigned is-empty">
+              <span class="readout-label">unsigned</span>
+              <span class="readout-value" id="out-unsigned">—</span>
+              <span class="copied-tag" aria-hidden="true">copied</span>
+            </div>
+            <div class="readout-cell readout-signed is-empty" hidden>
+              <span class="readout-label">signed · two's complement</span>
+              <span class="readout-value" id="out-signed">—</span>
+              <span class="copied-tag" aria-hidden="true">copied</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Console ------------------------------------------------------- -->
+      <div class="console">
+
+        <!-- Real-time mode -->
+        <section class="controls" id="realtime-panel" aria-label="Real-time operands">
+          <div class="sec-head">
+            <span class="sec-num">01</span>
+            <h2>Operands</h2>
+            <span class="sec-note">live evaluation</span>
+          </div>
+
+          <div class="operand-row">
+            <label class="operand">
+              <span class="operand-top">
+                <span class="operand-tag a">A</span>
+                <span class="operand-label">left</span>
+              </span>
+              <input id="operand-a" class="lcd-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="255" aria-label="Operand A">
+              <span class="operand-hex is-empty" id="a-hex" title="empty — treated as 0">0x00000000</span>
+            </label>
+
+            <div class="op-display" aria-hidden="true">
+              <span class="op-symbol" id="op-symbol">&amp;</span>
+              <span class="op-name" id="op-name">AND</span>
+            </div>
+
+            <label class="operand">
+              <span class="operand-top">
+                <span class="operand-tag b">B</span>
+                <span class="operand-label">right</span>
+              </span>
+              <input id="operand-b" class="lcd-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="10" aria-label="Operand B">
+              <span class="operand-hex is-empty" id="b-hex" title="empty — treated as 0">0x00000000</span>
+            </label>
+          </div>
+
+          <div class="keypad" role="group" aria-label="Operator">
+            <button class="op-btn is-active" data-op="and" type="button" aria-pressed="true"><span class="op-glyph">&amp;</span><span class="op-text">AND</span></button>
+            <button class="op-btn" data-op="or" type="button" aria-pressed="false"><span class="op-glyph">|</span><span class="op-text">OR</span></button>
+            <button class="op-btn" data-op="xor" type="button" aria-pressed="false"><span class="op-glyph">^</span><span class="op-text">XOR</span></button>
+            <button class="op-btn" data-op="not" type="button" aria-pressed="false"><span class="op-glyph">~</span><span class="op-text">NOT</span></button>
+            <button class="op-btn" data-op="shl" type="button" aria-pressed="false"><span class="op-glyph">&lt;&lt;</span><span class="op-text">SHIFT L</span></button>
+            <button class="op-btn" data-op="shr" type="button" aria-pressed="false"><span class="op-glyph">&gt;&gt;</span><span class="op-text">SHIFT R</span></button>
+          </div>
+
+          <div class="field-hint">
+            <span>accepts <b>0xFF</b><b>0b1010</b><b>255</b></span>
+            <span><kbd>↑</kbd><kbd>↓</kbd> cycle op</span>
+          </div>
+        </section>
+
+        <!-- Expression mode -->
+        <section class="controls" id="expression-panel" hidden aria-label="Expression input">
+          <div class="sec-head">
+            <span class="sec-num">01</span>
+            <h2>Expression</h2>
+            <span class="sec-note">enter to run</span>
+          </div>
+
+          <div class="expr-shell" id="expr-shell">
+            <span class="expr-prompt" aria-hidden="true">&gt;</span>
+            <input id="expr-input" type="text" autocomplete="off" spellcheck="false" placeholder="(~0xF0 &amp; 0x3C) | 0b0001 &lt;&lt; 2" aria-label="Expression">
+            <button class="run-btn" id="expr-run" type="button">Run</button>
+          </div>
+
+          <p class="expr-error" id="expr-error" role="alert"></p>
+
+          <div class="expr-chips" aria-label="Insert operator">
+            <button class="chip" data-insert=" &amp; " type="button">&amp;</button>
+            <button class="chip" data-insert=" | " type="button">|</button>
+            <button class="chip" data-insert=" ^ " type="button">^</button>
+            <button class="chip" data-insert="~" type="button">~</button>
+            <button class="chip" data-insert=" &lt;&lt; " type="button">&lt;&lt;</button>
+            <button class="chip" data-insert=" &gt;&gt; " type="button">&gt;&gt;</button>
+            <button class="chip" data-insert="(" type="button">(</button>
+            <button class="chip" data-insert=")" type="button">)</button>
+          </div>
+
+          <div class="precedence">
+            <span class="prec-label">precedence</span>
+            <span class="prec-seq">
+              <code>|</code><i>→</i><code>^</code><i>→</i><code>&amp;</code><i>→</i><code>&lt;&lt; &gt;&gt;</code><i>→</i><code>~</code>
+            </span>
+            <span class="prec-low">low → high</span>
+          </div>
+
+          <div class="expr-tips">
+            <p><b>Numbers</b> 0xFF · 0b1010 · 255</p>
+            <p><b>Esc</b> clears the expression and result</p>
+          </div>
+        </section>
+
+        <!-- Register -->
+        <section class="register bitfield w32" id="bitfield" aria-label="Bit register">
+          <div class="sec-head">
+            <span class="sec-num">02</span>
+            <h2>Register</h2>
+            <span class="sec-note" id="bitfield-note">click a bit to toggle</span>
+          </div>
+
+          <div class="bitfield-scroll">
+            <div class="bit-ruler" id="bit-ruler"></div>
+            <div class="bit-row row-a" id="row-a"></div>
+            <div class="bit-row row-b" id="row-b"></div>
+            <div class="bit-separator" id="bit-separator" aria-hidden="true"></div>
+            <div class="bit-row row-r" id="row-r"></div>
+          </div>
+
+          <div class="bit-legend">
+            <span class="legend-item"><span class="legend-swatch set" aria-hidden="true"></span>1 set</span>
+            <span class="legend-item"><span class="legend-swatch unset" aria-hidden="true"></span>0 unset</span>
+            <span class="legend-item diff-legend"><span class="legend-swatch diff" aria-hidden="true"></span>A ^ B differs</span>
+            <span class="legend-note">click A / B bits to toggle</span>
+          </div>
+
+          <div class="byte-ledger">
+            <div class="ledger-head">
+              <span class="ledger-title">Byte ledger</span>
+              <span class="ledger-note" id="ledger-note">result bytes</span>
+            </div>
+            <div class="ledger-cells" id="ledger-cells"></div>
+          </div>
+
+          <div class="stats-strip">
+            <div class="stat">
+              <span class="stat-key">popcount</span>
+              <span class="stat-pair is-a"><b id="pc-a">—</b><i>A</i></span>
+              <span class="stat-pair is-b"><b id="pc-b">—</b><i>B</i></span>
+              <span class="stat-pair is-r"><b id="pc-r">—</b><i>R</i></span>
+            </div>
+            <div class="stat">
+              <span class="stat-key">A ^ B</span>
+              <span class="stat-pair is-diff"><b id="pc-diff">—</b><i>bits differ</i></span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Spec band ----------------------------------------------------- -->
+      <div class="spec-band" aria-label="Active width specification">
+        <span class="spec"><i>width</i><b id="spec-width">32</b></span>
+        <span class="spec"><i>mask</i><b id="spec-mask">0xFFFFFFFF</b></span>
+        <span class="spec"><i>unsigned max</i><b id="spec-umax">4294967295</b></span>
+        <span class="spec"><i>signed</i><b id="spec-signed">-2147483648 … 2147483647</b></span>
+      </div>
+
+      <footer class="colophon">
+        <span class="hint"><kbd>F1</kbd>–<kbd>F4</kbd> width</span>
+        <span class="hint"><kbd>↑</kbd><kbd>↓</kbd> operator</span>
+        <span class="hint"><kbd>M</kbd> mode</span>
+        <span class="hint"><kbd>?</kbd> help</span>
+        <span class="hint"><kbd>click</kbd> toggle bit</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Help -->
+  <div class="help-overlay" id="help-overlay" hidden>
+    <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="help-head">
+        <h2 id="help-title">Key bindings</h2>
+        <button class="icon-btn" id="help-close" type="button" aria-label="Close help">×</button>
+      </div>
+
+      <div class="help-grid">
+        <div class="help-row"><span class="help-keys"><kbd>F1</kbd>–<kbd>F4</kbd> <span class="help-alt">or</span> <kbd>1</kbd>–<kbd>4</kbd></span><span>Set bit width to 8 / 16 / 32 / 64</span></div>
+        <div class="help-row"><span class="help-keys"><kbd>M</kbd></span><span>Switch between real-time and expression mode</span></div>
+        <div class="help-row"><span class="help-keys"><kbd>↑</kbd><kbd>↓</kbd></span><span>Cycle the operator (real-time, when not typing)</span></div>
+        <div class="help-row"><span class="help-keys"><kbd>Enter</kbd></span><span>Evaluate the expression</span></div>
+        <div class="help-row"><span class="help-keys"><kbd>Esc</kbd></span><span>Clear the expression · close this help</span></div>
+        <div class="help-row"><span class="help-keys"><kbd>?</kbd></span><span>Toggle this help</span></div>
+        <div class="help-row"><span class="help-keys"><kbd>Click</kbd></span><span>Toggle an individual bit in the A or B row</span></div>
+      </div>
+
+      <div class="help-section">
+        <h3>Expression syntax</h3>
+        <p>Precedence, low → high: <code>|</code> <code>^</code> <code>&amp;</code> <code>&lt;&lt;</code> <code>&gt;&gt;</code> <code>~</code>. Parentheses group subexpressions. Numbers accept decimal, <code>0x</code> hex, and <code>0b</code> binary.</p>
+      </div>
+
+      <p class="help-foot">Real-time results are masked to the active width; a shift distance ≥ width is flagged as overflow. Expressions evaluate at 64-bit and are displayed at the active width. With <b>auto</b> on, the width is the smallest of 8 / 16 / 32 / 64 that holds the operands — pick a width to pin it, and press <b>auto</b> to let go again.</p>
+    </div>
+  </div>
+
+  <!-- Tweaks -->
+  <div class="tweaks" id="tweaks">
+    <div class="tweaks-panel" id="tweaks-panel" hidden>
+      <p class="tweaks-title">Settings</p>
+
+      <div class="tweaks-row">
+        <span class="tweaks-label">surface</span>
+        <div class="tweaks-seg" data-tweak="theme" role="group" aria-label="Surface">
+          <button type="button" data-value="paper" class="is-active">Paper</button>
+          <button type="button" data-value="ink">Ink</button>
+        </div>
+      </div>
+
+      <div class="tweaks-row">
+        <span class="tweaks-label">density</span>
+        <div class="tweaks-seg" data-tweak="density" role="group" aria-label="Density">
+          <button type="button" data-value="comfortable" class="is-active">Roomy</button>
+          <button type="button" data-value="compact">Compact</button>
+        </div>
+      </div>
+
+      <div class="tweaks-row">
+        <span class="tweaks-label">bench grid</span>
+        <div class="tweaks-seg" data-tweak="grid" role="group" aria-label="Bench grid">
+          <button type="button" data-value="on" class="is-active">On</button>
+          <button type="button" data-value="off">Off</button>
+        </div>
+      </div>
+
+      <div class="tweaks-row">
+        <span class="tweaks-label">binary row</span>
+        <div class="tweaks-seg" data-tweak="binary" role="group" aria-label="Binary row">
+          <button type="button" data-value="on">On</button>
+          <button type="button" data-value="off" class="is-active">Off</button>
+        </div>
+      </div>
+
+      <div class="tweaks-row">
+        <span class="tweaks-label">signed value</span>
+        <div class="tweaks-seg" data-tweak="signed" role="group" aria-label="Signed value">
+          <button type="button" data-value="on">On</button>
+          <button type="button" data-value="off" class="is-active">Off</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="tweaks-toggle" id="tweaks-toggle" type="button" aria-expanded="false" aria-controls="tweaks-panel">Settings</button>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="tweaks.js"></script>
+</body>
+</html>
