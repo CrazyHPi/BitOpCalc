@@ -18,6 +18,11 @@ xdg-open web/index.html       # Linux
 python -m http.server -d web 8000
 ```
 
+## Deploy
+
+**https://calc.crazyh.fun**
+
+
 ## Design
 
 The instrument reads top to bottom the way the hardware would:

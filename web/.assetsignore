@@ -1,3 +1,4 @@
-# wrangler pages deploy . 会把这个目录整个上传，这几样不该进站点
+# 整个 web/ 会被当作站点上传，这几样不该发布出去
 web.zip
 README.md
+.wrangler

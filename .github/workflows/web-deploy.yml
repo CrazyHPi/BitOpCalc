@@ -1,11 +1,12 @@
 name: web deploy
 
-# 只在 web/ 有改动时把静态站点发布到 Cloudflare Pages
+# 只在 web/ 有改动时把静态站点发布到 Cloudflare Workers（calc.crazyhpi.workers.dev）
 on:
   push:
     branches: [master]
     paths:
       - 'web/**'
+      - 'wrangler.jsonc'
       - '.github/workflows/web-deploy.yml'
   workflow_dispatch:
 
@@ -20,22 +21,20 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
     steps:
       - uses: actions/checkout@v4
 
       # wrangler 4.166 要求 Node >= 22.12；用 Node 20 时 npx 会按 engines 自动退回老版本
-      # 没有 package-lock.json，所以不能开 setup-node 的 npm 缓存
       - uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      # 没有构建步骤：web/ 原样上传，项目名 calc 走 --project-name
-      # --branch=master 保证是生产部署而不是 preview（仓库默认分支是 master）
-      - name: Deploy to Cloudflare Pages
+      # 没有构建步骤：web/ 原样上传，排除清单见 web/.assetsignore
+      # 要换成 Pages 的话，把下面这行换成
+      #   npx --yes wrangler@4.166.0 pages deploy web --project-name=calc --branch=master
+      # 前提是 token 额外有 Account · Cloudflare Pages · Edit（现在这份没有，会 10000）
+      - name: Deploy to Cloudflare Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_AK }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ID }}
-        run: npx --yes wrangler@4.166.0 pages deploy . --project-name=calc --branch=master
+        run: npx --yes wrangler@4.166.0 deploy

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.166.0/config-schema.json",
+  "name": "calc",
+  // 纯静态资源 Worker：直接上传 web/，没有构建步骤；排除清单在 web/.assetsignore
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./web"
+  },
+  "preview_urls": false
+}

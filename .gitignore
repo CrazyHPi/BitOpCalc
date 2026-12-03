@@ -2,6 +2,9 @@
 
 .claude
 
+# wrangler deploy 的本地缓存
+.wrangler
+
 # IntelliJ Idea
 .idea/
 *.iml
